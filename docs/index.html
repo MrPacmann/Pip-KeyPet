@@ -12,7 +12,7 @@
    Layout: a sticky rail (Pip, the link, the tabs) beside a wide grid of cards; one column under 900px. */
 :root{
   --bg:#09090a; --panel:#131315; --raised:#1b1b1e; --line:#29292d; --text:#efede8; --dim:#99968e;
-  --acc:#ff5a1f; --good:#34c759; --bad:#ff453a;
+  --acc:#83dcc5; --good:#83dcc5; --bad:#ff756d;
   --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   --sans:"IBM Plex Sans",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
   color-scheme:dark;
@@ -31,7 +31,8 @@ a{color:var(--acc)}
 .device{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;display:flex;flex-direction:column;align-items:center;gap:14px}
 .screen{width:180px;aspect-ratio:1;border-radius:50%;background:#000;border:6px solid #1f1f22;box-shadow:0 0 0 1px var(--line),0 20px 40px -20px #000;display:grid;place-items:center}
 .eyes{display:flex;gap:22px}
-.eyes i{width:30px;height:46px;background:#fff;border-radius:12px;transition:height .4s,transform .4s,opacity .4s;animation:blink 5s infinite}
+.eyes i{position:relative;width:34px;height:24px;background:#fff;border-radius:12px 12px 16px 16px;transition:height .4s,transform .4s,opacity .4s;animation:blink 5s infinite}
+.eyes i:after{content:"";position:absolute;width:9px;height:9px;border-radius:50%;background:#09090a;left:13px;top:8px}
 body:not(.linked) .eyes i{height:8px;opacity:.55;transform:translateY(10px);animation:none}
 @keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
 .status{display:flex;gap:8px;align-items:center;font-weight:600}
@@ -143,7 +144,6 @@ details p{margin:8px 0 0}
       </dl>
       <div class="connect">
         <button class="main" id="usb">Подключить по кабелю</button>
-        <button id="ble">Без кабеля, по Bluetooth</button>
       </div>
     </div>
 
@@ -154,7 +154,8 @@ details p{margin:8px 0 0}
     </nav>
 
     <footer>Работает в Chrome и Edge. Ничего не устанавливается: страница говорит с брелоком прямо из браузера.
-      <a href="https://github.com/NovikovVisuals/Pip-KeyPet" target="_blank" rel="noopener">Исходный код</a></footer>
+      <a href="https://github.com/MrPacmann/Pip-KeyPet" target="_blank" rel="noopener">Исходный код нашей версии</a> ·
+      <a href="https://github.com/NovikovVisuals/Pip-KeyPet" target="_blank" rel="noopener">Оригинал</a></footer>
   </aside>
 
   <main>
@@ -198,7 +199,7 @@ details p{margin:8px 0 0}
 
         <div class="card">
           <h3>Экран и батарея</h3>
-          <div class="toggle"><div>Режим энергосбережения<small>не больше 20 кадров в секунду, глаза не катаются от наклона, микрофон выключен, во сне выключается Bluetooth (уведомления придут, когда Пип проснётся)</small></div>
+          <div class="toggle"><div>Режим энергосбережения<small>не больше 20 кадров в секунду, спокойная анимация глаз, микрофон и Bluetooth выключены во сне</small></div>
             <label class="switch"><input type="checkbox" id="eco" aria-label="Режим энергосбережения"><span></span></label></div>
           <div><label for="power">Засыпать, если Пипа не трогать</label>
             <select id="power">
@@ -209,23 +210,9 @@ details p{margin:8px 0 0}
               <option value="300">через 5 минут</option>
               <option value="0">никогда (батарея сядет быстро)</option>
             </select></div>
-          <p class="muted">Просыпается от касания, кнопки, если взять в руку, и при уведомлении. Бейдж, QR и фонарик не дают уснуть, пока открыты.</p>
+          <p class="muted">Просыпается от касания, кнопки или движения. Бейдж и QR не дают уснуть, пока открыты.</p>
           <div><label for="bright">Яркость</label>
             <div class="range"><input type="range" id="bright" min="10" max="100" step="5" value="80"><output id="brightOut">80%</output></div></div>
-          <div><label for="theme">Оформление</label>
-            <select id="theme"><option value="1">Приборка — строгое, с оранжевым</option><option value="3">Диагностика — ретро-терминал</option></select></div>
-        </div>
-
-        <div class="card">
-          <h3>Уведомления с iPhone</h3>
-          <div><label for="privacy">Что видно на экране брелока</label>
-            <select id="privacy">
-              <option value="1">Скрыто: приложение и время, текст — когда откроешь</option>
-              <option value="0">Открыто: всё сразу</option>
-              <option value="2">Выключены: текст не приходит вообще</option>
-            </select></div>
-          <p class="muted">Коды, пароли и банки брелок не сохраняет ни в каком режиме.</p>
-          <p class="muted"><b style="color:var(--text)">Подключить iPhone:</b> Настройки → Bluetooth → Pip, затем подтверди код на брелоке верхней кнопкой.</p>
         </div>
 
         <div class="card wide">
@@ -249,7 +236,7 @@ details p{margin:8px 0 0}
         <div class="card wide">
           <div class="flashbox">
             <button class="main" id="flash">Прошить</button>
-            <div><div class="bar"><i id="prog"></i></div><p id="flashState" class="muted" style="margin-top:8px">Питомец, настройки и подключённый iPhone при обновлении сохраняются.</p></div>
+            <div><div class="bar"><i id="prog"></i></div><p id="flashState" class="muted" style="margin-top:8px">Питомец, статистика и настройки при обновлении сохраняются.</p></div>
           </div>
           <details class="muted"><summary>Не получается?</summary>
             <p>Брелок не появляется в списке: попробуй другой кабель или другой USB-порт. На Linux один раз выполни
@@ -298,7 +285,6 @@ const FEATS = [
   [6, 'Громкие звуки', 'хлопок рядом его пугает'],
 ];
 if (!('serial' in navigator)) $('nobrowser').hidden = false;
-if (!('bluetooth' in navigator)) $('ble').hidden = true;
 const fw = window.PIP_FIRMWARE;
 $('fwinfo').textContent = fw ? `В панели прошивка ${fw.version} от ${fw.built}.` : 'Файл прошивки не найден (docs/firmware/firmware.js).';
 
@@ -371,25 +357,6 @@ $('usb').onclick = async () => {
   try { await openPort(await navigator.serial.requestPort({filters: [{usbVendorId: 0x303a}]})); }
   catch (e) { if (e.name !== 'NotFoundError') state('Не вышло: ' + e.message, false); }
 };
-$('ble').onclick = async () => {
-  const SVC = '50495044-4247-4b45-5950-455400000001', RX = '50495044-4247-4b45-5950-455400000002', TX = '50495044-4247-4b45-5950-455400000003';
-  try {
-    const dev = await navigator.bluetooth.requestDevice({filters: [{name: 'Pip'}], optionalServices: [SVC]});
-    const svc = await (await dev.gatt.connect()).getPrimaryService(SVC);
-    const tx = await svc.getCharacteristic(TX);
-    ble = await svc.getCharacteristic(RX);
-    let acc = '';
-    tx.addEventListener('characteristicvaluechanged', e => {
-      acc += new TextDecoder().decode(e.target.value);
-      let i;
-      while ((i = acc.indexOf('\n')) >= 0) { onLine(acc.slice(0, i)); acc = acc.slice(i + 1); }
-    });
-    await tx.startNotifications();
-    dev.addEventListener('gattserverdisconnected', () => { ble = null; state('Bluetooth отключился', false); });
-    state('По Bluetooth', true);
-    send('config');
-  } catch (e) { if (e.name !== 'NotFoundError') state('Bluetooth: ' + e.message, false); }
-};
 setInterval(() => { if ((port || ble) && Date.now() - alive > 4000 && alive) state('Пип не отвечает — переподключи', false); }, 1000);
 
 /* ---------- settings ---------- */
@@ -411,7 +378,6 @@ function fill() {
   $('power').value = [15, 30, 60, 120, 300, 0].includes(cfg.power) ? cfg.power : 30;
   $('bright').value = cfg.bright; $('brightOut').textContent = cfg.bright + '%';
   $('eco').checked = !!cfg.eco;
-  $('theme').value = cfg.theme; $('privacy').value = cfg.privacy;
   for (const [f] of FEATS) $('f' + f).checked = !!cfg.feat[f];
   $('ver').textContent = cfg.ver || '—';
   $('needlink').textContent = 'Изменения сохраняются в самом брелоке сразу.';
@@ -425,8 +391,6 @@ $('saveLinks').onclick = async () => {
 $('power').onchange = e => send('power ' + e.target.value);
 $('bright').onchange = e => send('bright ' + e.target.value);
 $('eco').onchange = e => send('eco ' + (e.target.checked ? 1 : 0));
-$('theme').onchange = e => send('theme ' + e.target.value);
-$('privacy').onchange = e => send('privacy ' + e.target.value);
 $('feats').onchange = e => send(`feat ${e.target.id.slice(1)} ${e.target.checked ? 1 : 0}`);
 
 /* ---------- tabs ---------- */

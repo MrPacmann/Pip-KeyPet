@@ -1,0 +1,11 @@
+{
+  "name": "pip-keypet-panel",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite docs --host 0.0.0.0"
+  },
+  "devDependencies": {
+    "vite": "^7.2.2"
+  }
+}
