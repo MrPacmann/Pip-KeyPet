@@ -337,7 +337,9 @@ async function readLoop() {
 }
 async function openPort(p) {
   port = p;
-  await port.open({baudRate: 115200});
+  /* After a failed flashing attempt Chromium may return a still-open port from requestPort(). Reuse it instead of
+     calling open() again; closePort() will release it for esptool-js below. */
+  if (!port.readable) await port.open({baudRate: 115200});
   try { await port.setSignals({dataTerminalReady: false, requestToSend: false}); } catch (e) {}
   reading = readLoop();
   state('По кабелю', true);
