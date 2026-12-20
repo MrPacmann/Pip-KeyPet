@@ -122,7 +122,7 @@ static void compose(phrase_t *p, int sound)
 }
 
 void voice_init(int rate) { v.rate = rate; v.i = v.cur.n = 0; v.rng = 0x1234567u; v.noise = 99; }
-void voice_say(int sound) { if (sound >= 0 && sound < VOICE_COUNT && (!proto_sound_allowed || proto_sound_allowed())) v.pending = sound; }
+void voice_say(int sound) { if (sound >= 0 && sound < VOICE_COUNT && proto_sound_allowed()) v.pending = sound; }
 void voice_set_volume(float vol) { v.volume = vol < 0 ? 0 : vol > 1 ? 1 : vol; }
 float voice_volume(void) { return v.volume; }
 bool voice_busy(void) { return v.pending >= 0 || v.i < v.cur.n; }
