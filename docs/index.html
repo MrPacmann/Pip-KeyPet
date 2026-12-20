@@ -69,7 +69,7 @@ button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 label,.lbl{display:block;font-size:13px;color:var(--dim);margin:0 0 4px}
-input[type=text],input[type=url],select{width:100%;font:inherit;font-size:15px;color:var(--text);background:#0d0d0f;border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px}
+input[type=text],input[type=url],input[type=datetime-local],select{width:100%;font:inherit;font-size:15px;color:var(--text);background:#0d0d0f;border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px}
 input:focus,select:focus{border-color:var(--acc);outline:none}
 input[type=range]{width:100%;accent-color:var(--acc)}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -214,6 +214,15 @@ details p{margin:8px 0 0}
           <p class="muted">Просыпается от касания, кнопки или движения. Бейдж и QR не дают уснуть, пока открыты.</p>
           <div><label for="bright">Яркость</label>
             <div class="range"><input type="range" id="bright" min="10" max="100" step="5" value="80"><output id="brightOut">80%</output></div></div>
+        </div>
+
+        <div class="card wide">
+          <h3>Дата и время</h3>
+          <div class="fields">
+            <div><label for="clockSet">Установить вручную</label><input type="datetime-local" id="clockSet" step="60"></div>
+            <div class="row" style="align-content:end"><button id="clockApply">Установить выбранное</button><button class="main" id="clockNow">Как на компьютере</button></div>
+          </div>
+          <p class="muted">Часовой пояс также берётся с компьютера.</p>
         </div>
 
         <div class="card wide">
@@ -414,6 +423,10 @@ function fill() {
   $('power').value = [15, 30, 60, 120, 300, 0].includes(cfg.power) ? cfg.power : 30;
   $('bright').value = cfg.bright; $('brightOut').textContent = cfg.bright + '%';
   $('eco').checked = !!cfg.eco;
+  if (cfg.time > 1735689600) {
+    const d = new Date((cfg.time - cfg.tz * 60) * 1000);
+    $('clockSet').value = d.toISOString().slice(0, 16);
+  }
   for (const [f] of FEATS) $('f' + f).checked = !!cfg.feat[f];
   $('ver').textContent = cfg.ver || '—';
   $('needlink').textContent = 'Изменения сохраняются в самом брелоке сразу.';
@@ -428,6 +441,15 @@ $('power').onchange = e => send('power ' + e.target.value);
 $('bright').onchange = e => send('bright ' + e.target.value);
 $('eco').onchange = e => send('eco ' + (e.target.checked ? 1 : 0));
 $('feats').onchange = e => send(`feat ${e.target.id.slice(1)} ${e.target.checked ? 1 : 0}`);
+const setClock = async date => {
+  if (!port && !ble) return state('Сначала подключи Пипа', false);
+  await send(`time ${Math.floor(date.getTime() / 1000)} ${-date.getTimezoneOffset()}`);
+};
+$('clockNow').onclick = () => setClock(new Date());
+$('clockApply').onclick = () => {
+  const d = new Date($('clockSet').value);
+  if (!isNaN(d)) setClock(d);
+};
 
 /* ---------- tabs ---------- */
 $('tabs').onclick = e => {

@@ -31,6 +31,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <sys/time.h>
 
 #define HIST_N (24 * 60)
 typedef struct { int32_t t; uint8_t mood, need[5], why; int8_t day, v; uint8_t asleep, tag[2]; } hist_t; /* 16 bytes */
@@ -209,6 +210,7 @@ static void config(void) /* @C: everything the settings page shows */
         json_str(t, sizeof t, l->handle), n += snprintf(b + n, sizeof b - n, "%s,", t);
         json_str(t, sizeof t, l->url), n += snprintf(b + n, sizeof b - n, "%s]", t);
     }
+    n += snprintf(b + n, sizeof b - n, ",\"time\":%lld,\"tz\":%d", (long long)time(NULL), tz_min);
     snprintf(b + n, sizeof b - n, "]}\n");
     put(b);
 }
@@ -254,6 +256,14 @@ static void command(char *line)
     if (!strcmp(c, "names")) { names(); return; }
     if (!strcmp(c, "tune")) { tune(); return; }
     if (!strcmp(c, "config")) { config(); return; }
+    if (!strcmp(c, "time") && n > 2 && a1 >= 1735689600 && a1 < 4102444800LL && a2 >= -840 && a2 <= 840) {
+        time_t epoch = (time_t)a1;
+        struct timeval tv = {.tv_sec = epoch};
+        settimeofday(&tv, NULL);
+        tz_min = (int)a2;
+        config();
+        return;
+    }
     if (!strcmp(c, "pm")) { esp_pm_dump_locks(stdout); return; } /* who keeps the chip awake */
     if (!strcmp(c, "bat")) { if (n > 1 && !strcmp(arg[1], "clear")) batlog_clear(); batlog_dump(put); return; }
     ui_lock();
