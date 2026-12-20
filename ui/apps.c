@@ -6,6 +6,7 @@
 #include "phone.h"
 #include "pip.h"
 #include "profile.h"
+#include "prototype.h"
 #include "shell.h"
 #include "theme.h"
 #include "voice.h"
@@ -2273,42 +2274,31 @@ static void dc_open(lv_obj_t *scr)
 /* ================= the list: the first one sits in the middle of the honeycomb ================= */
 
 const app_t apps[] = {
-    {.id = "clock", .name = "Часы", .icon = ICON_CLOCK, .color = 0x0091FF, .open = clock_open, .close = clock_close},
-    {.id = "care", .name = "Пип", .icon = ICON_PIP, .color = 0x00DAC3, .open = care_open, .close = care_close},
-    {.id = "qr", .name = "Quick QR", .icon = ICON_QR, .color = 0x48484A, .open = qr_open, .close = qr_close, .awake = true},
-    {.id = "noise", .name = "Шумомер", .icon = ICON_NOISE, .color = 0x34C759, .open = nz_open, .close = nz_close, .awake = true},
-    {.id = "badge", .name = "Бейдж", .icon = ICON_BADGE, .color = 0x6D7CFF, .open = badge_open, .button = badge_button, .awake = true},
-    {.id = "timer", .name = "Таймер", .icon = ICON_TIMER, .color = 0xFF9230, .open = timer_open, .close = timer_close,
-     .button = timer_button, .awake = true},
-    {.id = "stopwatch", .name = "Секундомер", .icon = ICON_STOPWATCH, .color = 0xFF4245, .open = sw_open, .close = sw_close,
-     .button = sw_button, .awake = true},
-    {.id = "torch", .name = "Фонарик", .icon = ICON_TORCH, .color = 0xFFD600, .open = torch_open, .awake = true},
-    {.id = "games", .name = "Игры", .icon = ICON_GAME, .color = 0xDB34F2, .open = games_open},
-    {.id = "style", .name = "Стиль", .icon = ICON_THEME, .color = 0x3CD3FE, .open = style_open, .button = style_button},
-    {.id = "notify", .name = "Уведомления", .icon = ICON_BELL, .color = 0xFF375F, .open = phone_notify_open, .close = phone_notify_close,
-     .button = phone_notify_button, .vertical = true},
-    {.id = "music", .name = "Музыка", .icon = ICON_MUSIC, .color = 0xFF375F, .open = phone_music_open, .close = phone_music_close,
-     .button = phone_music_button, .vertical = true},
-    {.id = "camera", .name = "Камера", .icon = ICON_CAMERA, .color = 0x30D158, .open = phone_camera_open, .close = phone_camera_close,
-     .button = phone_camera_button, .awake = true},
-    {.id = "bt", .name = "Bluetooth", .icon = ICON_BT, .color = 0x0A84FF, .open = phone_bt_open, .close = phone_bt_close},
-    {.id = "remote", .name = "Пульт", .icon = ICON_REMOTE, .color = 0x5E5CE6, .open = phone_remote_open, .close = phone_remote_close,
-     .button = phone_remote_button,
-     .button_up = phone_remote_button_up, .imu = phone_remote_imu, .gyro = phone_remote_gyro, .awake = true},
-    /* the games, listed by "games" and not in the menu */
-    {.id = "ball", .name = "Шарик", .icon = ICON_GAME, .color = 0xDB34F2, .open = game_open, .close = game_close, .imu = game_imu,
-     .button = game_button, .group = "games"},
-    {.id = "xo", .name = "Крестики-нолики", .icon = ICON_XO, .open = xo_open, .close = xo_close, .group = "games"},
-    {.id = "eight", .name = "Шар-восьмёрка", .icon = ICON_EIGHT, .open = e8_open, .close = e8_close, .imu = e8_imu, .button = e8_button,
-     .group = "games"},
-    {.id = "coin", .name = "Монетка", .icon = ICON_COIN, .open = cn_open, .close = cn_close, .imu = cn_imu, .button = cn_button,
-     .group = "games"},
-    {.id = "dice", .name = "Кубик", .icon = ICON_DICE, .open = dc_open, .close = dc_close, .imu = dc_imu, .button = dc_button,
-     .group = "games"},
-    {.id = "maze", .name = "Лабиринт", .icon = ICON_MAZE, .open = mz_open, .close = mz_close, .imu = mz_imu, .button = mz_button,
-     .group = "games"},
+    {.id = "clock", .name = "Часы", .icon = ICON_CLOCK, .color = 0x83DCC5, .open = clock_open, .close = clock_close},
+    {.id = "care", .name = "Пип", .icon = ICON_PIP, .color = 0x83DCC5, .open = proto_pip_open, .close = proto_pip_close},
+    {.id = "nurture", .name = "Уход", .icon = ICON_PIP, .color = 0x83DCC5, .open = proto_care_open},
+    {.id = "games", .name = "Игры", .icon = ICON_GAME, .color = 0x83DCC5, .open = games_open},
+    {.id = "tools", .name = "Инструменты", .icon = ICON_TIMER, .color = 0x83DCC5, .open = games_open},
+    {.id = "pass", .name = "QR/бейдж", .icon = ICON_QR, .color = 0x83DCC5, .open = games_open},
+    {.id = "settings", .name = "Настройки", .icon = ICON_THEME, .color = 0x83DCC5, .open = proto_settings_open},
+
+    {.id = "coin", .name = "Монетка", .icon = ICON_COIN, .open = cn_open, .close = cn_close, .imu = cn_imu, .group = "games"},
+    {.id = "dice", .name = "Два кубика", .icon = ICON_DICE, .open = proto_dice_open, .close = proto_dice_close, .imu = proto_dice_imu, .group = "games"},
+    {.id = "catch", .name = "Поймай Пипа", .icon = ICON_PIP, .open = proto_catch_open, .close = proto_catch_close, .group = "games"},
+
+    {.id = "pomodoro", .name = "Pomodoro", .icon = ICON_TIMER, .open = proto_pomodoro_open, .close = proto_pomodoro_close,
+     .group = "tools"},
+    {.id = "timer", .name = "Таймер", .icon = ICON_TIMER, .open = timer_open, .close = timer_close, .group = "tools"},
+    {.id = "stopwatch", .name = "Секундомер", .icon = ICON_STOPWATCH, .open = sw_open, .close = sw_close, .group = "tools"},
+
+    {.id = "badge", .name = "Бейдж", .icon = ICON_BADGE, .open = badge_open, .awake = true, .group = "pass"},
+    {.id = "qr", .name = "QR-коды", .icon = ICON_QR, .open = qr_open, .close = qr_close, .awake = true, .group = "pass"},
 };
 const int app_total = sizeof apps / sizeof apps[0];
-const int app_count = app_total - 6; /* the games above are not in the menu */
+const int app_count = 7;
 
-void apps_init(void) { lv_timer_create(timer_watch, 250, NULL); }
+bool apps_tool_active(void)
+{
+    return tm_.running || (tm_.left_ms && timer_left() != (uint32_t)tm_.minutes * 60000) || sw.running || sw_elapsed() || proto_pomodoro_active();
+}
+void apps_init(void) { lv_timer_create(timer_watch, 250, NULL); proto_init(); }

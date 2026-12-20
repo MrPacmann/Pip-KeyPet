@@ -24,6 +24,7 @@ static struct {
     lv_obj_t *pip_scr, *menu_scr, *app_scr, *name;
     lv_obj_t *icons[24], *rows[24], *marker;
     lv_obj_t *bat, *bat_fill; /* the battery at the top of the menu */
+    lv_obj_t *activity;       /* tiny mint dot on the face while a tool runs */
     bool updating;            /* shell_updating(): the screen stays lit until the reset */
     lv_obj_t *lens, *lens_rows[24], *lens_cursor, *chrome, *head, *scroll; /* the list's plate; the terminal's header and scroll cells */
     th_cell_t scroll_cells[24];
@@ -73,7 +74,7 @@ static void bat_show(void)
     if (!sh.bat) return;
     lv_obj_set_flag(sh.bat, LV_OBJ_FLAG_HIDDEN, bat.pct < 0);
     if (bat.pct < 0) return;
-    uint32_t c = bat.pct < 20 ? 0xFF453A : bat.pct < 50 ? 0xFF9F0A : 0x34C759;
+    uint32_t c = bat.pct < 20 ? 0xFF453A : bat.pct < 50 ? 0xFF9F0A : th->accent;
     lv_obj_set_width(sh.bat_fill, 2 + 26 * bat.pct / 100);
     lv_obj_set_style_bg_color(sh.bat_fill, lv_color_hex(c), 0);
 }
@@ -561,7 +562,7 @@ static void app_gesture(lv_event_t *e)
 {
     (void)e;
     if (sh.open >= 0 && apps[sh.open].vertical) return;
-    if (lv_indev_get_gesture_dir(lv_indev_active()) == LV_DIR_BOTTOM) back_to_menu();
+    if (lv_indev_get_gesture_dir(lv_indev_active()) == LV_DIR_RIGHT) back_to_menu();
 }
 
 static void close_app(void)
@@ -676,32 +677,26 @@ void shell_home(void)
     go(sh.pip_scr, LV_SCREEN_LOAD_ANIM_MOVE_BOTTOM, 250, app); /* an app screen is deleted after */
 }
 
-/* Top (PWR): Pip -> menu -> the app in the middle; apps may use it. Bottom (BOOT): "meet" on Pip,
-   back to Pip from the menu, back to the menu from an app unless the app uses it. */
+/* Top (PWR): one step back. Bottom (BOOT): immediately home to the eyes. */
 void shell_button(int id)
 {
     bool dark = !pip_display_on();
     pip_seen();
     if (dark) return; /* the press that wakes the screen does nothing else */
-    if (phone_button(id)) return; /* a call, the pairing or a banner answers first */
+    if (phone_button(id)) return;
     lv_obj_t *now = lv_screen_active();
     if (now == sh.pip_scr) {
         if (id == PIP_BTN_PWR) show_menu(LV_SCREEN_LOAD_ANIM_FADE_IN);
-        else pip_meet();
-    } else if (now == sh.menu_scr) {
-        if (id == PIP_BTN_PWR) open_app(sh.style == MENU_HONEYCOMB ? hex_focus() : sh.style == MENU_LIST ? sh.lo + list_middle() : car_middle());
-        else if (sh.group) group_leave(); /* out of the games first */
+    } else if (id == PIP_BTN_BOOT) shell_home();
+    else if (now == sh.menu_scr) {
+        if (sh.group) group_leave();
         else shell_home();
-    } else if (sh.open >= 0) {
-        if (!(apps[sh.open].button && apps[sh.open].button(id))) back_to_menu();
-    }
+    } else if (sh.open >= 0) back_to_menu();
 }
 
 static void from_pip(int dir)
 {
-    show_menu(sh.style == MENU_HONEYCOMB ? LV_SCREEN_LOAD_ANIM_FADE_IN
-              : dir < 0                  ? LV_SCREEN_LOAD_ANIM_MOVE_LEFT
-                                         : LV_SCREEN_LOAD_ANIM_MOVE_RIGHT);
+    if (dir < 0) show_menu(LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
 }
 
 void shell_time(int64_t unix_s, int tz_min)
@@ -709,6 +704,7 @@ void shell_time(int64_t unix_s, int tz_min)
     sh.now = unix_s;
     sh.tz = tz_min;
     pip_time(unix_s, tz_min);
+    if (sh.activity) lv_obj_set_flag(sh.activity, LV_OBJ_FLAG_HIDDEN, !apps_tool_active());
 }
 
 void shell_button_up(int id)
@@ -736,6 +732,15 @@ void shell_create(void)
     sh.pip_scr = lv_screen_active();
     pip_create(sh.pip_scr);
     pip_on_swipe(from_pip);
+    sh.activity = lv_obj_create(sh.pip_scr);
+    lv_obj_remove_style_all(sh.activity);
+    lv_obj_set_size(sh.activity, 12, 12);
+    lv_obj_set_style_radius(sh.activity, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(sh.activity, lv_color_hex(th->accent), 0);
+    lv_obj_set_style_bg_opa(sh.activity, LV_OPA_COVER, 0);
+    lv_obj_remove_flag(sh.activity, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_align(sh.activity, LV_ALIGN_TOP_MID, 0, 30);
+    lv_obj_add_flag(sh.activity, LV_OBJ_FLAG_HIDDEN);
 
     sh.menu_scr = lv_obj_create(NULL);
     lv_obj_remove_flag(sh.menu_scr, LV_OBJ_FLAG_SCROLLABLE);

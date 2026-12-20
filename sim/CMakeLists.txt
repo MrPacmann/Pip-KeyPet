@@ -9,7 +9,7 @@ add_subdirectory(../third_party/lvgl lvgl)
 
 file(GLOB THEME_FONTS ../ui/fonts/font_*_*.c)
 set(UI ../ui/face.c ../ui/imu.c ../ui/pip.c ../ui/doodle.c ../ui/pet.c ../ui/shell.c ../ui/apps.c ../ui/voice.c ../ui/profile.c
-       ../ui/theme.c ../ui/phone.c ../ui/mic.c ../ui/maze.c ${THEME_FONTS})
+       ../ui/theme.c ../ui/phone.c ../ui/mic.c ../ui/maze.c ../ui/prototype.c ${THEME_FONTS})
 
 # the owner's own extras, kept out of the public repo (private/ is gitignored): the AITU mark on the badge
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../private/aitu_mark.c)
@@ -39,6 +39,9 @@ else()
     add_executable(pet_test pet_test.c ../ui/pet.c)
     target_include_directories(pet_test PRIVATE ../ui)
     target_link_libraries(pet_test PRIVATE m)
+    add_executable(persist_test persist_test.c fakephone.c ${UI})
+    target_include_directories(persist_test PRIVATE ../ui)
+    target_link_libraries(persist_test PRIVATE lvgl m)
 endif()
 target_include_directories(${APP} PRIVATE ../ui)
 target_compile_options(${APP} PRIVATE -O2 -Wall -Wextra)

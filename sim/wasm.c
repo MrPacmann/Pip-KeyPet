@@ -2,6 +2,7 @@
 #include "fakephone.h"
 #include "lvgl.h"
 #include "pip.h"
+#include "prototype.h"
 #include "shell.h"
 #include "theme.h"
 #include "voice.h"
@@ -62,9 +63,19 @@ EMSCRIPTEN_KEEPALIVE int sim_pet_save(void)
     return (int)n;
 }
 EMSCRIPTEN_KEEPALIVE int sim_pet_restore(int n) { return pip_pet_restore(pet_buf, (size_t)n); }
+static uint8_t proto_buf[512];
+EMSCRIPTEN_KEEPALIVE uint8_t *sim_proto_buf(void) { return proto_buf; }
+EMSCRIPTEN_KEEPALIVE int sim_proto_save(void)
+{
+    size_t n;
+    const void *p = proto_state_save(&n);
+    memcpy(proto_buf, p, n);
+    return (int)n;
+}
+EMSCRIPTEN_KEEPALIVE int sim_proto_restore(int n) { return proto_state_restore(proto_buf, (size_t)n); }
 /* audio: the page's AudioContext pulls Pip's voice at its own sample rate */
 static int16_t audio_buf[8192];
-EMSCRIPTEN_KEEPALIVE void sim_voice_init(int rate) { voice_init(rate); }
+EMSCRIPTEN_KEEPALIVE void sim_voice_init(int rate) { voice_init(rate); proto_audio_ready(); }
 EMSCRIPTEN_KEEPALIVE int16_t *sim_audio(int n) { voice_render(audio_buf, n > 8192 ? 8192 : n); return audio_buf; }
 EMSCRIPTEN_KEEPALIVE void sim_say(int sound) { voice_say(sound); }
 EMSCRIPTEN_KEEPALIVE int sim_voice_count(void) { return VOICE_COUNT; }

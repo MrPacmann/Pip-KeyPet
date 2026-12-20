@@ -201,10 +201,18 @@ if (saved) {
   M.HEAPU8.set(bytes, M._sim_pet_buf());
   if (!M._sim_pet_restore(bytes.length)) console.warn('saved pet is from another version, starting fresh');
 }
+const savedProto = store.get('keypet.proto');
+if (savedProto) {
+  const bytes = Uint8Array.from(atob(savedProto), c => c.charCodeAt(0));
+  M.HEAPU8.set(bytes, M._sim_proto_buf());
+  if (!M._sim_proto_restore(bytes.length)) console.warn('saved prototype state is from another version, starting fresh');
+}
 M._sim_time(simNow(), TZ); // catches up whatever happened while the tab was closed
 function savePet() {
   const n = M._sim_pet_save(), p = M._sim_pet_buf();
   store.set('keypet.pet', btoa(String.fromCharCode(...M.HEAPU8.subarray(p, p + n))));
+  const pn = M._sim_proto_save(), pp = M._sim_proto_buf();
+  store.set('keypet.proto', btoa(String.fromCharCode(...M.HEAPU8.subarray(pp, pp + pn))));
   store.set('keypet.clockOffset', String(clockOffset));
 }
 setInterval(savePet, 3000);
@@ -471,7 +479,7 @@ document.getElementById('plus1').onclick = () => { clockOffset += 3600; };
 document.getElementById('plus8').onclick = () => { clockOffset += 8 * 3600; };
 document.getElementById('newpet').onclick = () => {
   if (!confirm('Начать с новым Пипом? Текущий забудется.')) return;
-  store.del('keypet.pet'); store.del('keypet.clockOffset'); removeEventListener('pagehide', savePet); location.reload();
+  store.del('keypet.pet'); store.del('keypet.proto'); store.del('keypet.clockOffset'); removeEventListener('pagehide', savePet); location.reload();
 };
 const moodsEl = document.getElementById('moods'), filter = document.getElementById('filter');
 for (let i = 0; i < M._sim_mood_count(); i++) {

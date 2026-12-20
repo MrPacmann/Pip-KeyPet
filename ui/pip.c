@@ -49,7 +49,7 @@ enum { FX_NONE, FX_SWEAR, FX_RAIN };
 
 #define S(...) .s = {__VA_ARGS__}
 static const mood_def_t moods[PIP_MOOD_COUNT] = {
-    [PIP_NEUTRAL]     = {.name = "neutral"},
+    [PIP_NEUTRAL]     = {.name = "neutral", S(.w = 122, .h = 130, .lid = .16f, .pw = .40f, .ph = .44f), .gy = .08f, .look_rate = .65f, .look_amp = .55f, .slow = .3f},
     [PIP_HAPPY]       = {"happy", S(.w = 118, .h = 124, .roll = -.06f, .taper = -.1f, .smile = .42f, .pw = .36f, .ph = .38f), .gy = -.8f, .head_roll = .12f},
     [PIP_SAD]         = {"sad", S(.w = 112, .h = 126, .roll = -.14f, .taper = .15f, .lid = .22f, .tilt = -.35f, .pw = .52f, .ph = .56f), .gy = .55f, .head_roll = -.1f, .slow = .3f},
     [PIP_ANGRY]       = {"angry", S(.w = 114, .h = 114, .roll = .16f, .taper = .3f, .lid = .3f, .tilt = .45f, .pw = .2f, .ph = .4f), .gy = .1f},

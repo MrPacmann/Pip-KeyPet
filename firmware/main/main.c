@@ -23,6 +23,7 @@
 #include "pet.h"
 #include "face.h"
 #include "pip.h"
+#include "prototype.h"
 #include "shell.h"
 #include "theme.h"
 #include "phone.h"
@@ -55,6 +56,17 @@ static void pet_load(void)
         clock_base = ((const pet_t *)buf)->last;
         ESP_LOGI(TAG, "pet restored (%u bytes)", (unsigned)n);
     }
+    nvs_close(h);
+}
+
+static void proto_load(void)
+{
+    nvs_handle_t h;
+    uint8_t buf[512];
+    size_t n = sizeof buf;
+    if (nvs_open("keypet", NVS_READONLY, &h) != ESP_OK) return;
+    if (nvs_get_blob(h, "proto", buf, &n) == ESP_OK && proto_state_restore(buf, n))
+        ESP_LOGI(TAG, "prototype state restored (%u bytes)", (unsigned)n);
     nvs_close(h);
 }
 
@@ -150,10 +162,13 @@ static void theme_keep(void)
 static void pet_save(void)
 {
     nvs_handle_t h;
-    size_t n;
+    size_t n, proto_n;
     const void *p = pip_pet_state(&n);
+    const void *proto = proto_state_save(&proto_n);
     if (nvs_open("keypet", NVS_READWRITE, &h) != ESP_OK) return;
-    if (nvs_set_blob(h, "pet", p, n) == ESP_OK) nvs_commit(h);
+    esp_err_t pet_err = nvs_set_blob(h, "pet", p, n);
+    esp_err_t proto_err = nvs_set_blob(h, "proto", proto, proto_n);
+    if (pet_err == ESP_OK && proto_err == ESP_OK) nvs_commit(h);
     nvs_close(h);
 }
 
@@ -829,6 +844,7 @@ void app_main(void)
     pip_wake_up(); /* out of black, sleepy, a shake */
     if (DEV_MODE) pip_dev(true);
     pet_load();
+    proto_load();
     shell_time(pet_clock(), tz_min);
 #if MENU_DEMO
     shell_button(PIP_BTN_PWR); /* into the menu */
@@ -837,6 +853,7 @@ void app_main(void)
     xTaskCreatePinnedToCore(lvgl_task, "lvgl", 8192, NULL, 6, NULL, 0); /* core 0; the face worker has core 1 */
 
     voice_init(AUDIO_RATE);
+    proto_audio_ready();
     xTaskCreate(sensors_task, "sensors", 4096, NULL, 5, NULL);
     xTaskCreate(audio_task, "audio", 4096, NULL, 6, NULL);
     ble_start();
