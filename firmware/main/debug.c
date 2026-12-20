@@ -256,12 +256,16 @@ static void command(char *line)
     if (!strcmp(c, "names")) { names(); return; }
     if (!strcmp(c, "tune")) { tune(); return; }
     if (!strcmp(c, "config")) { config(); return; }
-    if (!strcmp(c, "time") && n > 2 && a1 >= 1735689600 && a1 < 4102444800LL && a2 >= -840 && a2 <= 840) {
-        time_t epoch = (time_t)a1;
-        struct timeval tv = {.tv_sec = epoch};
-        settimeofday(&tv, NULL);
-        tz_min = (int)a2;
-        config();
+    if (!strcmp(c, "time") && n > 2) {
+        /* Unix time does not fit exactly in a float: parse it directly, without the generic numeric arguments. */
+        long long epoch = strtoll(arg[1], NULL, 10);
+        int zone = atoi(arg[2]);
+        if (epoch >= 1735689600LL && epoch < 4102444800LL && zone >= -840 && zone <= 840) {
+            struct timeval tv = {.tv_sec = (time_t)epoch};
+            settimeofday(&tv, NULL);
+            tz_min = zone;
+            config();
+        }
         return;
     }
     if (!strcmp(c, "pm")) { esp_pm_dump_locks(stdout); return; } /* who keeps the chip awake */

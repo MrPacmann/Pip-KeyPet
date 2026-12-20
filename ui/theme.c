@@ -21,7 +21,7 @@ const theme_t themes[TH_COUNT] = {
                     .hidden = true /* the honeycomb lags on the board; back when it is fast */},
     [TH_INSTRUMENT] = {.name = "Мятный", .bg = 0x000000, .text = 0xF4F7F6, .dim = 0x9AA6A2, .faint = 0x26332F, .panel = 0x15231F,
                        .accent = 0x83DCC5, .good = 0x83DCC5, .small = &font_instr_20, .tiny = &font_instr_20, .tiny_bold = &font_instr_20, .body = &font_instr_28,
-                       .digits = &font_instr_96, .big = &font_instr_56, .title = &font_instr_40, .caps = true, .radius = LV_RADIUS_CIRCLE, .icons = ICONS_OUTLINE, .clock = CLOCK_DIAL,
+                       .digits = &font_instr_96, .big = &font_instr_56, .title = &font_instr_40, .caps = true, .radius = LV_RADIUS_CIRCLE, .icons = ICONS_OUTLINE, .clock = CLOCK_DOTS,
                        .meter = METER_SEGMENTS, .menu = MENU_LIST},
     [TH_APPLE] = {.name = "Apple", .bg = 0x000000, .text = 0xFFFFFF, .dim = 0x8E8E93, .faint = 0x3A3A3C, .panel = 0x1C1C1E,
                   .accent = 0x0091FF, .good = 0x30D158, .small = &font_apple_20, .tiny = &font_apple_20, .tiny_bold = &font_apple_20, .body = &font_apple_28, .digits = &font_apple_96,
