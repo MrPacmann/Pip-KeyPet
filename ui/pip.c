@@ -192,7 +192,7 @@ static struct {
     float fx, fy, path, frame_ms;
     uint32_t last_tick, press_tick, last_draw;
     bool eco;
-} s = {.bat_pct = -1, .intro = -1, .last_bang = -10}; /* the battery is unknown until the power chip says */
+} s = {.bat_pct = -1, .intro = -1, .last_bang = -10, .eco = true}; /* the battery is unknown until the power chip says */
 
 static float frand(float a, float b) { return a + (b - a) * (float)lv_rand(0, 10000) / 10000.0f; }
 static void blink(void) { s.blink_t = 0; }
@@ -228,9 +228,11 @@ static int mood_voice(int mood)
 
 #define FEAT(f) (!(s.feat_off >> (f) & 1))
 #define HEARS(f) (FEAT(f) && !s.eco) /* listening for breath or bangs keeps the mic on: off when saving energy */
-#define ECO_FRAME_MS 50 /* energy saving: at most 20 frames a second (the face is most of the battery after the panel) */
+#define ECO_FRAME_MS 66 /* calm face: about 15 fps; touch and reactions temporarily run at 30 fps */
+#define ECO_ACTIVE_FRAME_MS 33
 void pip_eco(bool on) { s.eco = on; }
 bool pip_eco_on(void) { return s.eco; }
+bool pip_animation_active(void) { return !s.eco || s.touching || s.react_left > 0 || s.intro >= 0; }
 bool pip_mic_wanted(void) { return HEARS(PIP_F_BLOW) || HEARS(PIP_F_NOISE); }
 void pip_feature(int f, bool on) { s.feat_off = on ? s.feat_off & ~(1u << f) : s.feat_off | 1u << f; }
 bool pip_feature_on(int f) { return FEAT(f); }
@@ -974,7 +976,8 @@ static void tick_cb(lv_timer_t *t)
             frame_took((float)lv_tick_elaps(s.last_swap));
             s.last_swap = lv_tick_get();
         }
-        if (s.eco && lv_tick_elaps(s.last_draw) < ECO_FRAME_MS) return; /* the cores rest until the next frame is due */
+        uint32_t frame_gap = pip_animation_active() ? ECO_ACTIVE_FRAME_MS : ECO_FRAME_MS;
+        if (s.eco && lv_tick_elaps(s.last_draw) < frame_gap) return; /* the cores rest until the next frame is due */
         s.last_draw = lv_tick_get();
         s.rface = s.face; /* this moment's eyes, drawn over what the back canvas held two frames ago */
         memcpy(s.rface.drawn, s.back_rects, sizeof s.rface.drawn);
@@ -982,7 +985,8 @@ static void tick_cb(lv_timer_t *t)
         face_start(&s.rface, (uint16_t *)s.back->data, SCR, SCR);
         return;
     }
-    if (s.eco && lv_tick_elaps(s.last_draw) < ECO_FRAME_MS) return;
+    uint32_t frame_gap = pip_animation_active() ? ECO_ACTIVE_FRAME_MS : ECO_FRAME_MS;
+    if (s.eco && lv_tick_elaps(s.last_draw) < frame_gap) return;
     s.last_draw = lv_tick_get();
     face_rect_t was[4];
     memcpy(was, s.face.drawn, sizeof was);

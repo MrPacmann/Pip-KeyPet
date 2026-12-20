@@ -347,7 +347,7 @@ static bool pmu_pwr_pressed(void)
     return true;
 }
 
-/* 50 Hz: accelerometer and the BOOT key into the UI, plus a status line every 5 s */
+/* 20 Hz: enough for step counting and shake reactions, with longer sleep gaps than the original 50 Hz loop */
 /* While the screen is lit the chip runs flat out (the face needs both cores at 240 MHz); dark, these locks go and
    it drops to 80 MHz and light-sleeps between wakeups, unless something else holds it (Bluetooth between its radio
    events, an open I2S, the USB host on the debug port). */
@@ -372,9 +372,15 @@ static void pm_keep_pins(void)
 
 static void pm_lit(bool lit)
 {
-    if (lit) esp_pm_lock_acquire(lit_cpu), esp_pm_lock_acquire(lit_awake);
-    else esp_pm_lock_release(lit_awake), esp_pm_lock_release(lit_cpu);
+    if (lit) esp_pm_lock_acquire(lit_awake);
+    else esp_pm_lock_release(lit_awake);
     ESP_LOGI(TAG, "chip %s", lit ? "awake" : "sleeping between wakeups");
+}
+static void pm_cpu(bool fast)
+{
+    /* Static screens and the calm face run at 80 MHz; interaction and games get 240 MHz only while needed. */
+    if (fast) esp_pm_lock_acquire(lit_cpu);
+    else esp_pm_lock_release(lit_cpu);
 }
 
 static void sensors_task(void *arg)
@@ -384,7 +390,7 @@ static void sensors_task(void *arg)
     if (!power) ESP_LOGW(TAG, "AXP2101 not answering: no battery level, no PWR key");
     int64_t last_bat = 0, last_batlog = esp_timer_get_time();
     int lit = 0, ticks = 0;
-    bool ble_off = false, lit_held = true;
+    bool ble_off = false, lit_held = true, turbo_held = true;
     batlog_load();
     gpio_config_t io = {.pin_bit_mask = 1ULL << BOOT_GPIO, .mode = GPIO_MODE_INPUT, .pull_up_en = GPIO_PULLUP_ENABLE};
     gpio_config(&io);
@@ -392,7 +398,7 @@ static void sensors_task(void *arg)
     int boot_prev = 1;
     float mic_peak = 0;
     for (;;) {
-        vTaskDelay(pdMS_TO_TICKS(20));
+        vTaskDelay(pdMS_TO_TICKS(50));
         int64_t now = esp_timer_get_time();
         float dt = (now - last) / 1e6f, a[3], g[3];
         last = now;
@@ -421,11 +427,15 @@ static void sensors_task(void *arg)
         pip_info_t in;
         pip_get_info(&in);
         panel_want = pip_display_level();
-        bool quiet = pip_eco_on() && !panel_want; /* saving energy: Bluetooth sleeps with the screen */
+        const char *screen = shell_where();
+        bool game = !strcmp(screen, "catch") || !strcmp(screen, "coin") || !strcmp(screen, "dice");
+        bool turbo = panel_want > 0 && (pip_animation_active() || game);
+        bool quiet = pip_eco_on() && !panel_want; /* harmless with BLE not started; keeps the old debug API consistent */
         ui_unlock();
         boot_prev = boot;
         if (quiet != ble_off) ble_off = quiet, ble_quiet(quiet);
         if (lit_held != (panel_want > 0)) lit_held = panel_want > 0, pm_lit(lit_held);
+        if (turbo_held != turbo) turbo_held = turbo, pm_cpu(turbo);
         lit += panel_want > 0, ticks++;
         if (now - last_batlog > 60000000) last_batlog = now, batlog_put(lit * 100 / ticks), lit = ticks = 0;
 
@@ -856,6 +866,6 @@ void app_main(void)
     proto_audio_ready();
     xTaskCreate(sensors_task, "sensors", 4096, NULL, 5, NULL);
     xTaskCreate(audio_task, "audio", 4096, NULL, 6, NULL);
-    ble_start();
+    /* This build is configured over USB. Do not start the BLE radio or advertise in the background. */
     debug_start();
 }
