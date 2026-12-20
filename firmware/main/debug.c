@@ -23,6 +23,7 @@
 #include "pet.h"
 #include "pip.h"
 #include "profile.h"
+#include "prototype.h"
 #include "phone.h"
 #include "shell.h"
 #include "theme.h"
@@ -211,6 +212,11 @@ static void config(void) /* @C: everything the settings page shows */
         json_str(t, sizeof t, l->url), n += snprintf(b + n, sizeof b - n, "%s]", t);
     }
     n += snprintf(b + n, sizeof b - n, ",\"time\":%lld,\"tz\":%d", (long long)time(NULL), tz_min);
+    const proto_config_t *pc = proto_config();
+    json_str(t, sizeof t, pc->name);
+    n += snprintf(b + n, sizeof b - n, ",\"pipname\":%s,\"birthday\":[%d,%d],\"face\":%d,\"eyes\":[%d,%d,%d],\"level\":%d,\"dnd\":%d,\"quiet\":[%d,%d,%d],\"bleto\":%d",
+                  t, pc->birthday_day, pc->birthday_month, pc->clock_face, pc->eye_shape, pc->eye_color, pc->blink,
+                  pc->intensity, pc->dnd, pc->quiet, pc->quiet_from, pc->quiet_to, settings_ble_timeout());
     snprintf(b + n, sizeof b - n, "]}\n");
     put(b);
 }
@@ -270,7 +276,26 @@ static void command(char *line)
     }
     if (!strcmp(c, "pm")) { esp_pm_dump_locks(stdout); return; } /* who keeps the chip awake */
     if (!strcmp(c, "bat")) { if (n > 1 && !strcmp(arg[1], "clear")) batlog_clear(); batlog_dump(put); return; }
+    if (!strcmp(c, "bleto") && n > 1) { settings_set_ble_timeout((int)a1); settings_save(); config(); return; }
     ui_lock();
+    proto_config_t pc = *proto_config();
+    bool custom = true;
+    if (!strcmp(c, "pipname") && n > 1) snprintf(pc.name, sizeof pc.name, "%s", arg[1]);
+    else if (!strcmp(c, "birthday") && n > 2) pc.birthday_day = (uint8_t)a1, pc.birthday_month = (uint8_t)a2;
+    else if (!strcmp(c, "face") && n > 1 && a1 >= 0 && a1 <= 4) pc.clock_face = (uint8_t)a1;
+    else if (!strcmp(c, "eyes") && n > 3) pc.eye_shape = (uint8_t)a1, pc.eye_color = (uint8_t)a2, pc.blink = (uint8_t)strtof(arg[3], NULL);
+    else if (!strcmp(c, "level") && n > 1 && a1 >= 0 && a1 <= 2) pc.intensity = (uint8_t)a1;
+    else if (!strcmp(c, "dnd") && n > 1) pc.dnd = a1 != 0;
+    else if (!strcmp(c, "quiet") && n > 3) pc.quiet = a1 != 0, pc.quiet_from = (uint8_t)a2, pc.quiet_to = (uint8_t)strtof(arg[3], NULL);
+    else if (!strcmp(c, "reset") && n > 1 && a1 >= 0 && a1 <= 2) proto_reset((int)a1);
+    else custom = false;
+    if (custom) {
+        if (pc.birthday_day <= 31 && pc.birthday_month <= 12 && pc.eye_shape <= 2 && pc.eye_color <= 5 && pc.blink <= 2 && pc.quiet_from <= 23 && pc.quiet_to <= 23)
+            proto_config_set(&pc);
+        ui_unlock();
+        config();
+        return;
+    }
     if (!strcmp(c, "mood") && n > 1) pip_set_mood((int)a1);
     else if (!strcmp(c, "auto")) pip_auto(true), demo_s = 0;
     else if (!strcmp(c, "react") && n > 1) pip_react((int)a1, n > 2 ? a2 : 3, pip_mood_name((int)a1));

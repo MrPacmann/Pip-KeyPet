@@ -77,13 +77,13 @@ static void clock_tick(lv_timer_t *t)
     struct tm tm = local_now();
     pip_info_t in;
     pip_get_info(&in);
-    if (th->clock == CLOCK_DOTS) matrix_set(tm.tm_hour, tm.tm_min);
-    if (th->clock == CLOCK_DOTS) {
+    if (proto_clock_face() == CLOCK_DOTS) matrix_set(tm.tm_hour, tm.tm_min);
+    if (proto_clock_face() == CLOCK_DOTS) {
         for (int i = 0; i < 60; i++) recolor(ck.ring[i], i == tm.tm_sec ? th->accent : i < tm.tm_sec ? th->dim : th->faint);
         char d[32];
         snprintf(d, sizeof d, "%s %d %s", WD[tm.tm_wday], tm.tm_mday, MON[tm.tm_mon]);
         lv_label_set_text(ck.date, th_label(d));
-    } else if (th->clock == CLOCK_BLOCKS) {
+    } else if (proto_clock_face() == CLOCK_BLOCKS) {
         char t[48];
         snprintf(t, sizeof t, "%02d:%02d", tm.tm_hour, tm.tm_min);
         th_blocks_show(ck.grid, ck.tc, t, th->text);
@@ -94,7 +94,7 @@ static void clock_tick(lv_timer_t *t)
         th_leader(ck.rows[0], "шаги", t, 202);
         th_leader(ck.rows[1], "заряд", shell_battery_text(), 202);
         th_leader(ck.rows[2], "пип", th_label(pip_word(&in)), 202);
-    } else if (th->clock == CLOCK_DIAL) {
+    } else if (proto_clock_face() == CLOCK_DIAL) {
         float ang[3] = {(tm.tm_hour % 12 + tm.tm_min / 60.0f) * 30, (tm.tm_min + tm.tm_sec / 60.0f) * 6, tm.tm_sec * 6.0f};
         const float len[3] = {112, 168, 186}, tail[3] = {16, 20, 36};
         for (int i = 0; i < 3; i++) {
@@ -144,7 +144,7 @@ static lv_obj_t *ring_arc(lv_obj_t *scr, int size, int width, uint32_t color, in
 
 static void clock_open(lv_obj_t *scr)
 {
-    if (th->clock == CLOCK_DOTS) {
+    if (proto_clock_face() == CLOCK_DOTS) {
         for (int i = 0; i < 60; i++) {
             float a = i * 6 * 3.14159f / 180;
             ck.ring[i] = dot(scr, (int)(SCR / 2 + sinf(a) * 212), (int)(SCR / 2 - cosf(a) * 212), i % 5 ? 6 : 10, th->faint);
@@ -152,7 +152,7 @@ static void clock_open(lv_obj_t *scr)
         matrix_make(scr, 168, true);
         ck.date = th_text(scr, th->small, th->dim, "");
         lv_obj_align(ck.date, LV_ALIGN_CENTER, 0, 92);
-    } else if (th->clock == CLOCK_BLOCKS) {
+    } else if (proto_clock_face() == CLOCK_BLOCKS) {
         th_header(scr, "пип-01 // время", 52);
         ck.date = th_text_at(scr, th->tiny, th->dim, "", -1, 125);
         ck.nd = th_blocks(ck.tc, 97, 163, "00:00", 11, 9);
@@ -160,7 +160,7 @@ static void clock_open(lv_obj_t *scr)
         ck.grid = th_cells(scr, ck.tc, ck.nd + 60);
         for (int i = 0; i < 3; i++) ck.rows[i] = th_text_at(scr, th->tiny, th->text, "", 132, 263 + i * 26);
         th_footer(scr, TH_DOWN " назад", 363);
-    } else if (th->clock == CLOCK_DIAL) {
+    } else if (proto_clock_face() == CLOCK_DIAL) {
         for (int i = 0; i < 60; i++) {
             float a = i * 6 * 3.14159f / 180, r0 = i % 5 ? 202 : 186;
             ck.ticks[i][0] = (lv_point_precise_t){SCR / 2 + sinf(a) * r0, SCR / 2 - cosf(a) * r0};
@@ -1939,6 +1939,7 @@ static void cn_landed(lv_anim_t *a)
     cn_exec(NULL, 1000);
     cn_show(cn.face);
     cn.count[cn.face]++;
+    proto_game_played();
     lv_label_set_text(cn.word, th_label(cn.face ? "решка" : "орёл"));
     char s[48];
     snprintf(s, sizeof s, "орёл %d   решка %d", cn.count[0], cn.count[1]);

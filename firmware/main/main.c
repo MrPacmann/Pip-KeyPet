@@ -104,6 +104,9 @@ static void privacy_load(void)
 
 /* The owner's settings and profile (the badge, the QR links), kept in NVS: what the panel changes */
 static int bright = 80; /* the panel's full brightness, % */
+static int ble_timeout = 300;
+int settings_ble_timeout(void) { return ble_timeout; }
+void settings_set_ble_timeout(int seconds) { if (seconds == 60 || seconds == 300 || seconds == 900) ble_timeout = seconds; }
 static volatile bool bright_changed; /* the panel task applies it */
 int settings_brightness(void) { return bright; }
 void settings_bright(int pct) { bright = pct < 10 ? 10 : pct > 100 ? 100 : pct, bright_changed = true; }
@@ -118,6 +121,7 @@ void settings_save(void)
     nvs_set_u8(h, "feat", feat);
     nvs_set_u8(h, "bright", (uint8_t)bright);
     nvs_set_u8(h, "eco", pip_eco_on());
+    nvs_set_i16(h, "bleto", (int16_t)ble_timeout);
     nvs_set_i8(h, "privacy", (int8_t)phone_privacy());
     nvs_commit(h);
     nvs_close(h);
@@ -143,6 +147,8 @@ static void settings_load(void)
             for (int f = 0; f < PIP_F_COUNT && f < 8; f++) pip_feature(f, feat >> f & 1);
         if (nvs_get_u8(h, "bright", &b) == ESP_OK) bright = b < 10 ? 10 : b > 100 ? 100 : b;
         if (nvs_get_u8(h, "eco", &eco) == ESP_OK) pip_eco(eco);
+        int16_t bto;
+        if (nvs_get_i16(h, "bleto", &bto) == ESP_OK) settings_set_ble_timeout(bto);
         if (nvs_get_blob(h, "profile", &profile, &n) != ESP_OK || n != sizeof profile) n = 0; /* a size of its own: the defaults stay */
         nvs_close(h);
     }
@@ -444,7 +450,7 @@ static void sensors_task(void *arg)
         bool quiet = !ble_wanted || (pip_eco_on() && !panel_want && !ble_debug_on());
         ui_unlock();
         /* An unused configuration radio switches itself off. An active panel stays connected with the screen asleep. */
-        if (ble_wanted && !ble_debug_on() && now - ble_since > 300000000LL) ble_set_enabled(false);
+        if (ble_wanted && !ble_debug_on() && now - ble_since > (int64_t)ble_timeout * 1000000LL) ble_set_enabled(false);
         if (ble_wanted) ble_since = ble_debug_on() ? now : ble_since;
         boot_prev = boot;
         if (quiet != ble_off) ble_off = quiet, ble_quiet(quiet);

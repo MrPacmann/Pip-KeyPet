@@ -15,6 +15,8 @@ void debug_start(void);
 void settings_save(void);       /* power, features, brightness, privacy into NVS */
 void settings_bright(int pct);  /* the panel's full brightness, 10..100 */
 int settings_brightness(void);
+int settings_ble_timeout(void);
+void settings_set_ble_timeout(int seconds);
 void debug_line(char *line);              /* a command line from the BLE debug link (queued for the debug task) */
 bool ble_debug_on(void);
 void ble_debug_send(const char *s, int n); /* to the BLE debug page */

@@ -1,4 +1,5 @@
 #include "pip.h"
+#include "prototype.h"
 #include "face.h"
 #include "imu.h"
 #include "mic.h"
@@ -188,7 +189,9 @@ static struct {
     float spawn_t;
     float t, blink_t, next_blink, next_look, tgx, tgy, idle_roll, beat;
     float micro_x, micro_y, next_micro;
-    bool touching, petting;
+    bool touching, petting, held;
+    int tap_count;
+    uint32_t last_tap;
     float fx, fy, path, frame_ms;
     uint32_t last_tick, press_tick, last_draw;
     bool eco;
@@ -247,6 +250,8 @@ static void say(int sound)
 
 static void react(int mood, float secs, const char *name)
 {
+    if (proto_config()->dnd && strcmp(name, "time's up") && strcmp(name, "pomodoro")) return;
+    secs *= proto_reaction_scale();
     bool fresh = mood != s.react_mood || name != s.react_name;
     s.react_mood = mood;
     s.react_left = secs;
@@ -291,6 +296,7 @@ void pip_wake_up(void) { s.intro = 0, s.open.x = 0, s.open.v = 0; }
 
 void pip_battery(int pct, bool charging)
 {
+    if (pct <= 10 && s.bat_pct > 10 && !charging) react(PIP_TIRED, 4.0f, "low battery");
     if (charging && !s.bat_charging && s.bat_pct >= 0 && FEAT(PIP_F_BATTERY)) react(PIP_HAPPY, 4.0f, "charging");
     if (charging && FEAT(PIP_F_BATTERY)) s.pet.food = fminf(1, s.pet.food + 0.005f);
     s.bat_pct = pct, s.bat_charging = charging;
@@ -663,7 +669,8 @@ static void update(float dt)
 
     if (awake && (s.next_blink -= dt) <= 0) {
         blink();
-        s.next_blink = lv_rand(0, 100) < 15 ? 0.3f : frand(1.8f, 5.0f) / or1(m->blink);
+        static const float blink_rate[] = {.55f, 1.0f, 1.8f};
+        s.next_blink = lv_rand(0, 100) < 15 ? 0.3f : frand(1.8f, 5.0f) / or1(m->blink) / blink_rate[proto_config()->blink];
     }
     float shut = 0;
     if (s.blink_t >= 0) {
@@ -734,6 +741,8 @@ static void update(float dt)
         if (i) k *= 1 + m->size_asym;
         e->w = sh->w * k * (1 + 0.12f * (1 - open)) * (1 - 0.5f * sq);
         e->h = sh->h * k * open * (1 + sq) * (i ? 1 - 0.95f * wink : 1);
+        if (proto_config()->eye_shape == 1) e->h = e->w * .96f * open;
+        else if (proto_config()->eye_shape == 2) e->h *= .78f;
         e->depth = sh->w * k * 0.5f; /* flatter discs foreshorten more when turned away */
         y0 += (sh->h * k - e->h) * 0.25f; /* closing settles toward the lower half */
         e->x = cx + x0 * cosf(hr) - y0 * sinf(hr) + jx + frand(-0.3f, 0.3f) * trem;
@@ -742,7 +751,7 @@ static void update(float dt)
         e->pitch = hp;
         e->roll = hr - side * sh->roll;
         e->taper = sh->taper;
-        e->lid = sh->lid;
+        e->lid = proto_config()->eye_shape == 2 ? fmaxf(sh->lid, .3f) : sh->lid;
         e->tilt = -side * sh->tilt;
         e->smile = sh->smile;
         /* dizzy: each pupil circles on its own, in opposite directions */
@@ -762,9 +771,10 @@ static void update(float dt)
 
     }
 
-    s.face.color = lv_color_to_u16(lv_color_make((uint8_t)(fminf(fmaxf(s.tint[0].x, 0), 1) * 255),
-                                                 (uint8_t)(fminf(fmaxf(s.tint[1].x, 0), 1) * 255),
-                                                 (uint8_t)(fminf(fmaxf(s.tint[2].x, 0), 1) * 255)));
+    uint32_t eye_color = proto_eye_color();
+    s.face.color = lv_color_to_u16(lv_color_make((uint8_t)(fminf(fmaxf(s.tint[0].x, 0), 1) * ((eye_color >> 16) & 255)),
+                                                 (uint8_t)(fminf(fmaxf(s.tint[1].x, 0), 1) * ((eye_color >> 8) & 255)),
+                                                 (uint8_t)(fminf(fmaxf(s.tint[2].x, 0), 1) * (eye_color & 255))));
     s.face.blush = fmaxf(s.blush.x, 0);
     /* the screen is dark: no rain, no bobbing "?" - they would keep LVGL drawing for nobody */
     effects(s.dark ? FX_NONE : m->fx, dt);
@@ -1009,6 +1019,10 @@ static void touch_cb(lv_event_t *e)
         s.path += d;
         if (d > 1.5f) s.pet_recent = 0.3f;
         if (lv_tick_elaps(s.press_tick) > 450 && s.path > 80) s.petting = true; /* quicker is a swipe */
+        if (code == LV_EVENT_PRESSING && !s.held && s.path < 20 && lv_tick_elaps(s.press_tick) > 750) {
+            s.held = true;
+            react(PIP_CURIOUS, 1.8f, "held");
+        }
     }
     if (code == LV_EVENT_PRESSED) {
         pip_seen();
@@ -1016,6 +1030,7 @@ static void touch_cb(lv_event_t *e)
         s.press_tick = lv_tick_get();
         s.touching = true;
         s.petting = false;
+        s.held = false;
         s.path = s.pet_total = 0;
     } else if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
         s.touching = false;
@@ -1025,7 +1040,13 @@ static void touch_cb(lv_event_t *e)
         /* a quick one-way flick is a swipe to the apps; slow back-and-forth strokes stay petting */
         bool swipe = ms < 450 && fabsf(dx) > 110 && fabsf(dy) < fabsf(dx) * 0.6f && s.path < fabsf(dx) * 1.4f;
         if (code == LV_EVENT_RELEASED && swipe && s.on_swipe) s.on_swipe(dx < 0 ? -1 : 1);
-        else if (code == LV_EVENT_RELEASED && ms < TAP_MS && s.path < 25) poke();
+        else if (code == LV_EVENT_RELEASED && ms < TAP_MS && s.path < 25 && !s.held) {
+            s.tap_count = lv_tick_elaps(s.last_tap) < 350 ? s.tap_count + 1 : 1;
+            s.last_tap = lv_tick_get();
+            if (s.tap_count >= 3) { react(PIP_LOVE, 4, "secret triple tap"); s.tap_count = 0; }
+            else if (s.tap_count == 2) react(PIP_HAPPY, 2, "double tap");
+            else poke();
+        }
     }
 }
 

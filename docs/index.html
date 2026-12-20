@@ -35,6 +35,14 @@ a{color:var(--acc)}
 .eyes i:after{content:"";position:absolute;width:9px;height:9px;border-radius:50%;background:#09090a;left:13px;top:8px}
 body:not(.linked) .eyes i{height:8px;opacity:.55;transform:translateY(10px);animation:none}
 @keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
+.screen[data-mood="happy"] .eyes i,.screen[data-mood="comfy"] .eyes i{border-radius:50% 50% 65% 65%;transform:translateY(3px)}
+.screen[data-mood="sad"] .eyes i,.screen[data-mood="lonely"] .eyes i{transform:rotate(8deg) translateY(8px)}
+.screen[data-mood="sad"] .eyes i+ i,.screen[data-mood="lonely"] .eyes i+ i{transform:rotate(-8deg) translateY(8px)}
+.screen[data-mood="surprised"] .eyes i,.screen[data-mood="amazed"] .eyes i{height:38px;border-radius:50%}
+.screen[data-mood="sleepy"] .eyes i,.screen[data-mood="tired"] .eyes i{height:12px}
+.screen[data-mood="angry"] .eyes i{transform:rotate(14deg)}
+.screen[data-mood="angry"] .eyes i+i{transform:rotate(-14deg)}
+.screen[data-mood="love"] .eyes i{background:#ff8fab}
 .status{display:flex;gap:8px;align-items:center;font-weight:600}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--bad);flex:none}
 .linked .dot{background:var(--good);box-shadow:0 0 0 4px color-mix(in srgb,var(--good) 20%,transparent)}
@@ -69,7 +77,7 @@ button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 label,.lbl{display:block;font-size:13px;color:var(--dim);margin:0 0 4px}
-input[type=text],input[type=url],input[type=datetime-local],select{width:100%;font:inherit;font-size:15px;color:var(--text);background:#0d0d0f;border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px}
+input[type=text],input[type=url],input[type=datetime-local],input[type=date],input[type=time],select{width:100%;font:inherit;font-size:15px;color:var(--text);background:#0d0d0f;border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px}
 input:focus,select:focus{border-color:var(--acc);outline:none}
 input[type=range]{width:100%;accent-color:var(--acc)}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -135,7 +143,7 @@ details p{margin:8px 0 0}
     <div class="brand"><h1>Пип</h1><span>панель брелока</span></div>
 
     <div class="device">
-      <div class="screen" aria-hidden="true"><div class="eyes"><i></i><i></i></div></div>
+      <div class="screen" id="panelScreen" aria-hidden="true"><div class="eyes"><i></i><i></i></div></div>
       <div class="status"><span class="dot"></span><span id="state">Не подключён</span></div>
       <dl class="facts">
         <dt>Настроение</dt><dd id="mood">—</dd>
@@ -212,6 +220,7 @@ details p{margin:8px 0 0}
               <option value="0">никогда (батарея сядет быстро)</option>
             </select></div>
           <p class="muted">Просыпается от касания, кнопки или движения. Бейдж и QR не дают уснуть, пока открыты.</p>
+          <div><label for="bleto">Bluetooth без подключения</label><select id="bleto"><option value="60">выключить через 1 минуту</option><option value="300">через 5 минут</option><option value="900">через 15 минут</option></select></div>
           <div><label for="bright">Яркость</label>
             <div class="range"><input type="range" id="bright" min="10" max="100" step="5" value="80"><output id="brightOut">80%</output></div></div>
         </div>
@@ -223,6 +232,29 @@ details p{margin:8px 0 0}
             <div class="row" style="align-content:end"><button id="clockApply">Установить выбранное</button><button class="main" id="clockNow">Как на компьютере</button></div>
           </div>
           <p class="muted">Часовой пояс также берётся с компьютера.</p>
+        </div>
+
+        <div class="card">
+          <h3>Характер Пипа</h3>
+          <div><label for="pipname">Имя</label><input type="text" id="pipname" maxlength="19"></div>
+          <div><label for="birthday">День рождения</label><input type="date" id="birthday"></div>
+          <div><label for="level">Эмоциональность</label><select id="level"><option value="0">Мягкие реакции</option><option value="1">Обычные</option><option value="2">Яркие</option></select></div>
+        </div>
+        <div class="card">
+          <h3>Внешность и часы</h3>
+          <div><label for="face">Циферблат</label><select id="face"><option value="0">По теме</option><option value="1">Точки</option><option value="2">Стрелки</option><option value="3">Крупные</option><option value="4">Терминал</option></select></div>
+          <div class="fields"><div><label for="eyeShape">Глаза</label><select id="eyeShape"><option value="0">Обычные</option><option value="1">Круглые</option><option value="2">Сонные</option></select></div><div><label for="eyeColor">Цвет</label><select id="eyeColor"><option value="0">Белые</option><option value="1">Мятные</option><option value="2">Голубые</option><option value="3">Жёлтые</option><option value="4">Оранжевые</option><option value="5">Розовые</option></select></div></div>
+          <div><label for="blink">Моргание</label><select id="blink"><option value="0">Редко</option><option value="1">Обычно</option><option value="2">Часто</option></select></div>
+        </div>
+        <div class="card wide">
+          <h3>Тишина</h3>
+          <div class="toggles"><div class="toggle"><div>Не беспокоить<small>без реакций и звуков; шаги продолжают считаться</small></div><label class="switch"><input type="checkbox" id="dnd"><span></span></label></div><div class="toggle"><div>Тихие часы<small>без звуков в выбранный период</small></div><label class="switch"><input type="checkbox" id="quiet"><span></span></label></div></div>
+          <div class="fields"><div><label for="quietFrom">Начало</label><input type="time" id="quietFrom" value="22:00"></div><div><label for="quietTo">Конец</label><input type="time" id="quietTo" value="08:00"></div></div>
+        </div>
+        <div class="card wide">
+          <h3>Данные Пипа</h3>
+          <div class="row"><button id="resetStats">Сбросить статистику</button><button id="resetCustom">Сбросить внешность и режимы</button><button id="resetAll">Сбросить весь прогресс</button></div>
+          <details><summary>История обновлений</summary><p><b>1.3.0</b> — внешность, циферблаты, коллекция, события, жесты и режимы.</p><p><b>1.2.0</b> — исходные часы и исправленная установка времени.</p><p><b>1.1.0</b> — Bluetooth по запросу и настройки через панель.</p></details>
         </div>
 
         <div class="card wide">
@@ -311,6 +343,7 @@ function onLine(l) {
     alive = Date.now();
     const s = JSON.parse(l.slice(3));
     $('mood').textContent = s.m;
+    $('panelScreen').dataset.mood = s.m;
     $('bat').textContent = s.bat >= 0 ? `${s.bat}%${s.ch ? ' · заряжается' : ''}` : '—';
   } else if (l.startsWith('@C ')) { cfg = JSON.parse(l.slice(3)); fill(); }
   else if (l.startsWith('@B ') && batRows) {
@@ -423,6 +456,18 @@ function fill() {
   $('power').value = [15, 30, 60, 120, 300, 0].includes(cfg.power) ? cfg.power : 30;
   $('bright').value = cfg.bright; $('brightOut').textContent = cfg.bright + '%';
   $('eco').checked = !!cfg.eco;
+  $('bleto').value = cfg.bleto || 300;
+  if (cfg.pipname !== undefined) {
+    $('pipname').value = cfg.pipname;
+    $('face').value = cfg.face; $('eyeShape').value = cfg.eyes[0]; $('eyeColor').value = cfg.eyes[1]; $('blink').value = cfg.eyes[2];
+    $('level').value = cfg.level; $('dnd').checked = !!cfg.dnd; $('quiet').checked = !!cfg.quiet[0];
+    $('quietFrom').value = String(cfg.quiet[1]).padStart(2, '0') + ':00';
+    $('quietTo').value = String(cfg.quiet[2]).padStart(2, '0') + ':00';
+    if (cfg.birthday[0] && cfg.birthday[1]) $('birthday').value = `2000-${String(cfg.birthday[1]).padStart(2, '0')}-${String(cfg.birthday[0]).padStart(2, '0')}`;
+    const eyeColors = ['#ffffff', '#83dcc5', '#8ec5ff', '#ffd60a', '#ff9f0a', '#ff8fab'];
+    document.documentElement.style.setProperty('--eye', eyeColors[cfg.eyes[1]]);
+    document.querySelectorAll('.eyes i').forEach(e => e.style.background = eyeColors[cfg.eyes[1]]);
+  }
   if (cfg.time > 1735689600) {
     const d = new Date((cfg.time - cfg.tz * 60) * 1000);
     $('clockSet').value = d.toISOString().slice(0, 16);
@@ -450,6 +495,17 @@ $('clockApply').onclick = () => {
   const d = new Date($('clockSet').value);
   if (!isNaN(d)) setClock(d);
 };
+$('bleto').onchange = e => send('bleto ' + e.target.value);
+$('pipname').onchange = e => send('pipname ' + (clean(e.target.value).replace(/\s+/g, '_') || 'Пип'));
+$('birthday').onchange = e => { const p = e.target.value.split('-'); if (p.length === 3) send(`birthday ${+p[2]} ${+p[1]}`); };
+for (const [id, cmd] of [['face', 'face'], ['level', 'level']]) $(id).onchange = e => send(`${cmd} ${e.target.value}`);
+const sendEyes = () => send(`eyes ${$('eyeShape').value} ${$('eyeColor').value} ${$('blink').value}`);
+['eyeShape', 'eyeColor', 'blink'].forEach(id => $(id).onchange = sendEyes);
+const sendQuiet = () => send(`quiet ${$('quiet').checked ? 1 : 0} ${+$('quietFrom').value.slice(0, 2)} ${+$('quietTo').value.slice(0, 2)}`);
+['quiet', 'quietFrom', 'quietTo'].forEach(id => $(id).onchange = sendQuiet);
+$('dnd').onchange = e => send('dnd ' + (e.target.checked ? 1 : 0));
+for (const [id, what, text] of [['resetStats', 0, 'Сбросить всю статистику и коллекцию?'], ['resetCustom', 1, 'Сбросить внешность и режимы?'], ['resetAll', 2, 'Сбросить весь прогресс Пипа?']])
+  $(id).onclick = () => { if (confirm(text)) send('reset ' + what); };
 
 /* ---------- tabs ---------- */
 $('tabs').onclick = e => {

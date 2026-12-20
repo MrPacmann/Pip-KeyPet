@@ -8,6 +8,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 static lv_obj_t *center_text(lv_obj_t *scr, const char *text, int y, const lv_font_t *font, uint32_t color)
 {
@@ -23,9 +24,31 @@ typedef struct {
     unsigned steps[7], focus_min[7], focus_sessions[7];
     unsigned steps_total, focus_total, sessions_total;
     int last_steps;
+    unsigned games_total, items;
+    int32_t event_day;
 } proto_stats_t;
 static proto_stats_t stats;
-
+static proto_config_t cfg = {.name = "Пип", .clock_face = 0, .eye_shape = 0, .eye_color = 0, .blink = 1,
+                             .intensity = 1, .quiet_from = 22, .quiet_to = 8};
+const proto_config_t *proto_config(void) { return &cfg; }
+void proto_config_set(const proto_config_t *config) { if (config) cfg = *config; }
+int proto_clock_face(void) { return cfg.clock_face ? cfg.clock_face - 1 : th->clock; }
+uint32_t proto_eye_color(void)
+{
+    static const uint32_t colors[] = {0xFFFFFF, 0x83DCC5, 0x8EC5FF, 0xFFD60A, 0xFF9F0A, 0xFF8FAB};
+    return colors[cfg.eye_color < 6 ? cfg.eye_color : 0];
+}
+float proto_reaction_scale(void) { return cfg.intensity == 0 ? .45f : cfg.intensity == 2 ? 1.7f : 1.0f; }
+bool proto_sound_allowed(void)
+{
+    if (cfg.dnd || !cfg.quiet) return !cfg.dnd;
+    time_t now = (time_t)shell_local_time();
+    struct tm tm;
+    gmtime_r(&now, &tm);
+    bool quiet_now = cfg.quiet_from < cfg.quiet_to ? tm.tm_hour >= cfg.quiet_from && tm.tm_hour < cfg.quiet_to
+                                                   : tm.tm_hour >= cfg.quiet_from || tm.tm_hour < cfg.quiet_to;
+    return !quiet_now;
+}
 static int32_t today(void) { return (int32_t)(shell_local_time() / 86400); }
 static void stats_day(int32_t day)
 {
@@ -34,6 +57,46 @@ static void stats_day(int32_t day)
         stats.days[slot] = day;
         stats.steps[slot] = stats.focus_min[slot] = stats.focus_sessions[slot] = 0;
     }
+}
+static void collection_tick(void)
+{
+    unsigned unlocked = stats.items;
+    if (stats.steps_total >= 100) stats.items |= 1;
+    if (stats.steps_total >= 5000) stats.items |= 2;
+    if (stats.focus_total >= 25) stats.items |= 4;
+    if (stats.focus_total >= 300) stats.items |= 8;
+    if (stats.games_total >= 10) stats.items |= 16;
+    if (unlocked != stats.items) pip_react(PIP_AMAZED, 3, "new collectible");
+}
+void proto_game_played(void) { stats.games_total++; collection_tick(); }
+const char *proto_collection_text(void)
+{
+    static const char *const names[] = {"Шаговичок", "Маршрут", "Фокус", "Глубокий фокус", "Игрун", "Праздник"};
+    static char text[220];
+    strcpy(text, "Коллекция:");
+    for (int i = 0; i < 6; i++) {
+        strcat(text, "\n");
+        strcat(text, stats.items & (1u << i) ? "• " : "· ");
+        strcat(text, stats.items & (1u << i) ? names[i] : "???");
+    }
+    return text;
+}
+void proto_reset(int what)
+{
+    if (what == 0 || what == 2) memset(&stats, 0, sizeof stats);
+    if (what == 1 || what == 2) cfg = (proto_config_t){.name = "Пип", .blink = 1, .intensity = 1, .quiet_from = 22, .quiet_to = 8};
+}
+static void seasonal_event(int32_t day)
+{
+    if (stats.event_day == day) return;
+    stats.event_day = day;
+    time_t now = (time_t)shell_local_time();
+    struct tm tm;
+    gmtime_r(&now, &tm);
+    if ((tm.tm_mon == 11 && tm.tm_mday == 31) || (tm.tm_mon == 0 && tm.tm_mday == 1) || (tm.tm_mon == 9 && tm.tm_mday == 31))
+        stats.items |= 32, pip_react(PIP_LOVE, 5, "seasonal event");
+    else if (cfg.birthday_day == tm.tm_mday && cfg.birthday_month == tm.tm_mon + 1)
+        stats.items |= 32, pip_react(PIP_LOVE, 5, "birthday");
 }
 static void stats_tick(lv_timer_t *t)
 {
@@ -53,6 +116,8 @@ static void stats_tick(lv_timer_t *t)
     stats.last_steps = in.steps;
     stats.steps[day % 7] += delta;
     stats.steps_total += delta;
+    collection_tick();
+    seasonal_event(day);
 }
 static void stats_focus(int minutes)
 {
@@ -62,6 +127,7 @@ static void stats_focus(int minutes)
     stats.focus_sessions[day % 7]++;
     stats.focus_total += minutes;
     stats.sessions_total++;
+    collection_tick();
 }
 static void stats_week(unsigned *steps, unsigned *minutes, unsigned *sessions)
 {
@@ -89,6 +155,7 @@ static void stats_refresh(lv_timer_t *t)
     int slot = day % 7;
     unsigned week_steps, week_minutes, week_sessions;
     stats_week(&week_steps, &week_minutes, &week_sessions);
+    lv_label_set_text_fmt(stat_rows[0], "Имя: %s", cfg.name);
     lv_label_set_text_fmt(stat_rows[1], "Возраст: %d дн.", stats.initialized ? (int)(day - stats.birth_day + 1) : 1);
     lv_label_set_text_fmt(stat_rows[2], "Состояние: %s", state);
     lv_label_set_text_fmt(stat_rows[3], "Шаги сегодня: %u", stats.steps[slot]);
@@ -114,6 +181,8 @@ void proto_pip_open(lv_obj_t *scr)
         lv_obj_set_width(stat_rows[i], 300);
         lv_obj_set_style_text_align(stat_rows[i], LV_TEXT_ALIGN_LEFT, 0);
     }
+    lv_obj_t *collection = th_text(list, th->small, th->dim, proto_collection_text());
+    lv_obj_set_width(collection, 300);
     stats_refresh(NULL);
     stat_timer = lv_timer_create(stats_refresh, 500, NULL);
 }
@@ -153,12 +222,26 @@ static struct {
 } pm = {.work = true, .work_min = 25, .rest_min = 5, .left = 25 * 60};
 
 /* Only durable data goes here: an interrupted countdown is not resumed after a reboot. */
-#define PROTO_STATE_VERSION 1
+#define PROTO_STATE_VERSION 2
+typedef struct {
+    bool initialized;
+    int32_t day, birth_day, days[7];
+    unsigned steps[7], focus_min[7], focus_sessions[7];
+    unsigned steps_total, focus_total, sessions_total;
+    int last_steps;
+} proto_stats_v1_t;
+typedef struct {
+    uint32_t version;
+    proto_stats_v1_t stats;
+    int work_min, rest_min, screen_s;
+    float volume;
+} proto_persist_v1_t;
 typedef struct {
     uint32_t version;
     proto_stats_t stats;
     int work_min, rest_min, screen_s;
     float volume;
+    proto_config_t config;
 } proto_persist_t;
 static bool restore_volume;
 static float restored_volume;
@@ -172,19 +255,33 @@ const void *proto_state_save(size_t *size)
     state.rest_min = pm.rest_min;
     state.screen_s = pip_power_after();
     state.volume = voice_volume();
+    state.config = cfg;
     *size = sizeof state;
     return &state;
 }
 bool proto_state_restore(const void *data, size_t size)
 {
-    if (!data || size != sizeof(proto_persist_t)) return false;
-    proto_persist_t state;
-    memcpy(&state, data, sizeof state); /* the NVS byte buffer need not be aligned */
+    if (!data) return false;
+    proto_persist_t state = {.config = {.name = "Пип", .blink = 1, .intensity = 1, .quiet_from = 22, .quiet_to = 8}};
+    if (size == sizeof(proto_persist_v1_t)) {
+        proto_persist_v1_t old;
+        memcpy(&old, data, sizeof old);
+        if (old.version != 1) return false;
+        memcpy(&state.stats, &old.stats, sizeof old.stats);
+        state.work_min = old.work_min, state.rest_min = old.rest_min, state.screen_s = old.screen_s, state.volume = old.volume;
+    } else {
+        if (size != sizeof(proto_persist_t)) return false;
+        memcpy(&state, data, sizeof state); /* the NVS byte buffer need not be aligned */
+        if (state.version != PROTO_STATE_VERSION) return false;
+    }
     bool screen_ok = state.screen_s == 15 || state.screen_s == 30 || state.screen_s == 60;
-    if (state.version != PROTO_STATE_VERSION || state.work_min < 5 || state.work_min > 90 ||
-        state.rest_min < 5 || state.rest_min > 30 || !screen_ok || !isfinite(state.volume) ||
-        state.volume < 0 || state.volume > 1) return false;
+    if (state.work_min < 5 || state.work_min > 90 || state.rest_min < 5 || state.rest_min > 30 || !screen_ok ||
+        !isfinite(state.volume) || state.volume < 0 || state.volume > 1) return false;
     stats = state.stats;
+    cfg = state.config;
+    if (!cfg.name[0]) snprintf(cfg.name, sizeof cfg.name, "Пип");
+    if (cfg.blink > 2 || cfg.intensity > 2 || cfg.eye_shape > 2 || cfg.eye_color > 5 || cfg.clock_face > 4 ||
+        cfg.quiet_from > 23 || cfg.quiet_to > 23 || cfg.birthday_day > 31 || cfg.birthday_month > 12) return false;
     pm.running = false;
     pm.work = true;
     pm.work_min = state.work_min;
@@ -277,35 +374,63 @@ void proto_pomodoro_open(lv_obj_t *scr)
 }
 void proto_pomodoro_close(void) { pm.time = NULL; pm.phase = NULL; pm.start_label = NULL; pm.adjust = NULL; }
 
-static void sound_event(lv_event_t *e)
+static void option_label(lv_obj_t *b, int option)
 {
-    lv_obj_t *b = lv_event_get_target(e);
-    voice_set_volume(voice_volume() > 0 ? 0 : .8f);
-    lv_label_set_text(lv_obj_get_child(b, 0), th_label(voice_volume() > 0 ? "Звук: вкл." : "Звук: выкл."));
+    static const char *const clocks[] = {"По теме", "Точки", "Стрелки", "Крупные", "Терминал"};
+    static const char *const shapes[] = {"Обычные", "Круглые", "Сонные"};
+    static const char *const colors[] = {"Белые", "Мятные", "Голубые", "Жёлтые", "Оранжевые", "Розовые"};
+    static const char *const rates[] = {"Редко", "Обычно", "Часто"};
+    static const char *const levels[] = {"Мягкие", "Обычные", "Яркие"};
+    char text[64];
+    const char *value = "";
+    if (option == 0) value = voice_volume() > 0 ? "вкл." : "выкл.";
+    else if (option == 1) snprintf(text, sizeof text, "%d с", pip_power_after()), value = text;
+    else if (option == 2) value = ble_is_enabled() ? "вкл." : "выкл.";
+    else if (option == 3) value = clocks[cfg.clock_face];
+    else if (option == 4) value = shapes[cfg.eye_shape];
+    else if (option == 5) value = colors[cfg.eye_color];
+    else if (option == 6) value = rates[cfg.blink];
+    else if (option == 7) value = levels[cfg.intensity];
+    else if (option == 8) value = cfg.dnd ? "вкл." : "выкл.";
+    else if (option == 9) value = cfg.quiet ? "вкл." : "выкл.";
+    static const char *const names[] = {"Звук", "Экран", "Bluetooth", "Циферблат", "Глаза", "Цвет глаз", "Моргание", "Реакции", "Не беспокоить", "Тихие часы"};
+    char label[80];
+    snprintf(label, sizeof label, "%s: %s", names[option], value);
+    lv_label_set_text(lv_obj_get_child(b, 0), th_label(label));
 }
-static void sleep_timeout_event(lv_event_t *e)
+static void option_event(lv_event_t *e)
 {
+    int option = (int)(intptr_t)lv_event_get_user_data(e);
     lv_obj_t *b = lv_event_get_target(e);
-    int next = pip_power_after() == 15 ? 30 : pip_power_after() == 30 ? 60 : 15;
-    pip_power(next);
-    lv_label_set_text_fmt(lv_obj_get_child(b, 0), "Экран: %d с", next);
-}
-static void bluetooth_event(lv_event_t *e)
-{
-    lv_obj_t *b = lv_event_get_target(e);
-    ble_set_enabled(!ble_is_enabled());
-    lv_label_set_text(lv_obj_get_child(b, 0), th_label(ble_is_enabled() ? "Bluetooth: вкл." : "Bluetooth: выкл."));
+    if (option == 0) voice_set_volume(voice_volume() > 0 ? 0 : .8f);
+    else if (option == 1) pip_power(pip_power_after() == 15 ? 30 : pip_power_after() == 30 ? 60 : 15);
+    else if (option == 2) ble_set_enabled(!ble_is_enabled());
+    else if (option == 3) cfg.clock_face = (cfg.clock_face + 1) % 5;
+    else if (option == 4) cfg.eye_shape = (cfg.eye_shape + 1) % 3;
+    else if (option == 5) cfg.eye_color = (cfg.eye_color + 1) % 6;
+    else if (option == 6) cfg.blink = (cfg.blink + 1) % 3;
+    else if (option == 7) cfg.intensity = (cfg.intensity + 1) % 3;
+    else if (option == 8) cfg.dnd = !cfg.dnd;
+    else if (option == 9) cfg.quiet = !cfg.quiet;
+    option_label(b, option);
 }
 void proto_settings_open(lv_obj_t *scr)
 {
-    center_text(scr, "Настройки", 48, th->body, th->text);
-    lv_obj_t *snd = th_button_at(scr, 83, 116, 300, "", false, sound_event);
-    lv_label_set_text(lv_obj_get_child(snd, 0), th_label(voice_volume() > 0 ? "Звук: вкл." : "Звук: выкл."));
-    lv_obj_t *sleep = th_button_at(scr, 83, 188, 300, "", false, sleep_timeout_event);
-    lv_label_set_text_fmt(lv_obj_get_child(sleep, 0), "Экран: %d с", pip_power_after());
-    lv_obj_t *bt = th_button_at(scr, 83, 260, 300, "", false, bluetooth_event);
-    lv_label_set_text(lv_obj_get_child(bt, 0), th_label(ble_is_enabled() ? "Bluetooth: вкл." : "Bluetooth: выкл."));
-    center_text(scr, "Без связи выключится через 5 мин", 351, th->small, th->dim);
+    center_text(scr, "Настройки", 35, th->body, th->text);
+    lv_obj_t *list = lv_obj_create(scr);
+    lv_obj_set_size(list, 340, 350);
+    lv_obj_align(list, LV_ALIGN_TOP_MID, 0, 85);
+    lv_obj_set_style_bg_opa(list, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(list, 0, 0);
+    lv_obj_set_style_pad_all(list, 4, 0);
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(list, 10, 0);
+    for (int i = 0; i < 10; i++) {
+        lv_obj_t *b = th_button(list, "", false, NULL);
+        lv_obj_set_width(b, 310);
+        lv_obj_add_event_cb(b, option_event, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        option_label(b, i);
+    }
 }
 
 /* Catch Pip: a small reaction game, deliberately limited to 30 seconds. */
@@ -335,6 +460,7 @@ static void catch_tick(lv_timer_t *t)
     cg.last += 1000;
     if (--cg.left >= 0) lv_label_set_text_fmt(cg.time, "%d с", cg.left);
     if (cg.left <= 0) {
+        proto_game_played();
         lv_timer_delete(cg.timer), cg.timer = NULL;
         lv_obj_add_flag(cg.target, LV_OBJ_FLAG_HIDDEN);
         pip_action(PIP_ACT_PLAY);
@@ -393,7 +519,7 @@ static void dice_tick(lv_timer_t *t)
 {
     (void)t;
     for (int n = 0; n < 2; n++) { dd.value[n] = lv_rand(1, 6); dice_face(n); }
-    if (--dd.rolls <= 0 && dd.timer) { lv_timer_delete(dd.timer); dd.timer = NULL; }
+    if (--dd.rolls <= 0 && dd.timer) { proto_game_played(); lv_timer_delete(dd.timer); dd.timer = NULL; }
     lv_label_set_text_fmt(dd.sum, "%d + %d = %d", dd.value[0], dd.value[1], dd.value[0] + dd.value[1]);
 }
 static void dice_tap(lv_event_t *e)

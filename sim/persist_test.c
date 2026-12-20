@@ -15,18 +15,22 @@ typedef struct {
     unsigned steps[7], focus_min[7], focus_sessions[7];
     unsigned steps_total, focus_total, sessions_total;
     int last_steps;
+    unsigned games_total, items;
+    int32_t event_day;
 } stats_t;
 typedef struct {
     uint32_t version;
     stats_t stats;
     int work_min, rest_min, screen_s;
     float volume;
+    proto_config_t config;
 } state_t;
 
 int main(void)
 {
     state_t state = {0};
-    state.version = 1;
+    state.version = 2;
+    state.config = (proto_config_t){.name = "Пип", .blink = 1, .intensity = 1, .quiet_from = 22, .quiet_to = 8};
     state.stats.initialized = true;
     state.stats.day = state.stats.birth_day = 20800;
     state.stats.days[0] = 20800;
