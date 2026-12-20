@@ -88,7 +88,7 @@ static void stats_refresh(lv_timer_t *t)
     int slot = day % 7;
     unsigned week_steps, week_minutes, week_sessions;
     stats_week(&week_steps, &week_minutes, &week_sessions);
-    lv_label_set_text_fmt(stat_rows[1], "Возраст: %d дн.", stats.initialized ? day - stats.birth_day + 1 : 1);
+    lv_label_set_text_fmt(stat_rows[1], "Возраст: %d дн.", stats.initialized ? (int)(day - stats.birth_day + 1) : 1);
     lv_label_set_text_fmt(stat_rows[2], "Состояние: %s", state);
     lv_label_set_text_fmt(stat_rows[3], "Шаги сегодня: %u", stats.steps[slot]);
     lv_label_set_text_fmt(stat_rows[4], "Шаги за неделю: %u", week_steps);
