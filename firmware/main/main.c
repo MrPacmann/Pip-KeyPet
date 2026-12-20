@@ -383,6 +383,17 @@ static void pm_cpu(bool fast)
     else esp_pm_lock_release(lit_cpu);
 }
 
+static bool ble_wanted, ble_started;
+static int64_t ble_since;
+void ble_set_enabled(bool on)
+{
+    ble_wanted = on;
+    ble_since = esp_timer_get_time();
+    if (on && !ble_started) ble_started = true, ble_start();
+    else if (ble_started) ble_quiet(!on);
+}
+bool ble_is_enabled(void) { return ble_wanted; }
+
 static void sensors_task(void *arg)
 {
     bool imu = qmi_init(bsp_i2c_get_handle());
@@ -430,8 +441,11 @@ static void sensors_task(void *arg)
         const char *screen = shell_where();
         bool game = !strcmp(screen, "catch") || !strcmp(screen, "coin") || !strcmp(screen, "dice");
         bool turbo = panel_want > 0 && (pip_animation_active() || game);
-        bool quiet = pip_eco_on() && !panel_want; /* harmless with BLE not started; keeps the old debug API consistent */
+        bool quiet = !ble_wanted || (pip_eco_on() && !panel_want && !ble_debug_on());
         ui_unlock();
+        /* An unused configuration radio switches itself off. An active panel stays connected with the screen asleep. */
+        if (ble_wanted && !ble_debug_on() && now - ble_since > 300000000LL) ble_set_enabled(false);
+        if (ble_wanted) ble_since = ble_debug_on() ? now : ble_since;
         boot_prev = boot;
         if (quiet != ble_off) ble_off = quiet, ble_quiet(quiet);
         if (lit_held != (panel_want > 0)) lit_held = panel_want > 0, pm_lit(lit_held);

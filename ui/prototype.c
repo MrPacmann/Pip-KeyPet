@@ -1,4 +1,5 @@
 #include "prototype.h"
+#include "ble_control.h"
 #include "pet.h"
 #include "pip.h"
 #include "shell.h"
@@ -289,16 +290,22 @@ static void sleep_timeout_event(lv_event_t *e)
     pip_power(next);
     lv_label_set_text_fmt(lv_obj_get_child(b, 0), "Экран: %d с", next);
 }
+static void bluetooth_event(lv_event_t *e)
+{
+    lv_obj_t *b = lv_event_get_target(e);
+    ble_set_enabled(!ble_is_enabled());
+    lv_label_set_text(lv_obj_get_child(b, 0), th_label(ble_is_enabled() ? "Bluetooth: вкл." : "Bluetooth: выкл."));
+}
 void proto_settings_open(lv_obj_t *scr)
 {
     center_text(scr, "Настройки", 48, th->body, th->text);
-    lv_obj_t *snd = th_button_at(scr, 83, 126, 300, "", false, sound_event);
+    lv_obj_t *snd = th_button_at(scr, 83, 116, 300, "", false, sound_event);
     lv_label_set_text(lv_obj_get_child(snd, 0), th_label(voice_volume() > 0 ? "Звук: вкл." : "Звук: выкл."));
-    lv_obj_t *sleep = th_button_at(scr, 83, 198, 300, "", false, sleep_timeout_event);
+    lv_obj_t *sleep = th_button_at(scr, 83, 188, 300, "", false, sleep_timeout_event);
     lv_label_set_text_fmt(lv_obj_get_child(sleep, 0), "Экран: %d с", pip_power_after());
-    lv_obj_t *name = th_box(scr, 83, 270, 300, 52, th->radius, th->panel);
-    lv_obj_center(th_text(name, th->small, th->text, "Имя: Пип"));
-    center_text(scr, "Имя и QR — через компьютер", 351, th->small, th->dim);
+    lv_obj_t *bt = th_button_at(scr, 83, 260, 300, "", false, bluetooth_event);
+    lv_label_set_text(lv_obj_get_child(bt, 0), th_label(ble_is_enabled() ? "Bluetooth: вкл." : "Bluetooth: выкл."));
+    center_text(scr, "Без связи выключится через 5 мин", 351, th->small, th->dim);
 }
 
 /* Catch Pip: a small reaction game, deliberately limited to 30 seconds. */

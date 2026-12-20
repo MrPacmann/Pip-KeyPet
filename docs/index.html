@@ -144,6 +144,7 @@ details p{margin:8px 0 0}
       </dl>
       <div class="connect">
         <button class="main" id="usb">Подключить по кабелю</button>
+        <button id="bt">Подключить по Bluetooth</button>
       </div>
     </div>
 
@@ -166,7 +167,7 @@ details p{margin:8px 0 0}
     <section data-tab="settings">
       <div class="head"><div>
         <h2>Настройки</h2>
-        <p id="needlink">Подключи Пипа кнопкой «Подключить по кабелю»: его текущие настройки загрузятся сюда. Изменения сохраняются в самом брелоке.</p>
+        <p id="needlink">Подключи Пипа по кабелю или Bluetooth: его текущие настройки загрузятся сюда. Для Bluetooth сначала включи его в настройках на брелоке.</p>
       </div></div>
 
       <div class="cards">
@@ -284,7 +285,8 @@ const FEATS = [
   [4, 'Зарядка = еда', 'на зарядке радуется и наедается'],
   [6, 'Громкие звуки', 'хлопок рядом его пугает'],
 ];
-if (!('serial' in navigator)) $('nobrowser').hidden = false;
+if (!('serial' in navigator) && !('bluetooth' in navigator)) $('nobrowser').hidden = false;
+if (!('bluetooth' in navigator)) $('bt').hidden = true;
 const fw = window.PIP_FIRMWARE;
 $('fwinfo').textContent = fw ? `В панели прошивка ${fw.version} от ${fw.built}.` : 'Файл прошивки не найден (docs/firmware/firmware.js).';
 
@@ -361,6 +363,35 @@ function state(text, on) { $('state').textContent = text; document.body.classLis
 $('usb').onclick = async () => {
   try { await openPort(await navigator.serial.requestPort({filters: [{usbVendorId: 0x303a}]})); }
   catch (e) { if (e.name !== 'NotFoundError') state('Не вышло: ' + e.message, false); }
+};
+$('bt').onclick = async () => {
+  const SVC = '50495044-4247-4b45-5950-455400000001';
+  const RX = '50495044-4247-4b45-5950-455400000002', TX = '50495044-4247-4b45-5950-455400000003';
+  try {
+    state('Ищу Пипа...', false);
+    const dev = await navigator.bluetooth.requestDevice({filters: [{name: 'Pip'}], optionalServices: [SVC]});
+    const srv = await dev.gatt.connect(), svc = await srv.getPrimaryService(SVC);
+    const tx = await svc.getCharacteristic(TX);
+    ble = await svc.getCharacteristic(RX);
+    let acc = '';
+    tx.addEventListener('characteristicvaluechanged', e => {
+      acc += new TextDecoder().decode(e.target.value);
+      let i;
+      while ((i = acc.indexOf('\n')) >= 0) { onLine(acc.slice(0, i).replace(/\r$/, '')); acc = acc.slice(i + 1); }
+    });
+    await tx.startNotifications();
+    dev.addEventListener('gattserverdisconnected', () => {
+      ble = null;
+      if (!port) state('Bluetooth отключён', false);
+    });
+    state('По Bluetooth', true);
+    cfg = null;
+    await send('config');
+  } catch (e) {
+    ble = null;
+    if (e.name !== 'NotFoundError') state('Bluetooth: ' + e.message, false);
+    else state('Не подключён', false);
+  }
 };
 setInterval(() => { if ((port || ble) && Date.now() - alive > 4000 && alive) state('Пип не отвечает — переподключи', false); }, 1000);
 
